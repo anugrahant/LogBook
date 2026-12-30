@@ -336,6 +336,30 @@
       updateStats();
     }
 
+    function openModal(name) {
+      pendingRoutine = name;
+      document.getElementById("modalTitle").textContent = name;
+      document.getElementById("caption").value = "";
+      document.getElementById("imageFile").value = "";
+      const modal = document.getElementById("modal");
+      if (modal) {
+        modal.classList.add("open");
+        modal.style.display = "flex";
+      }
+    }
+
+    function closeModal() {
+      pendingRoutine = null;
+      const modal = document.getElementById("modal");
+      if (modal) {
+        modal.classList.remove("open");
+        modal.style.display = "none";
+      }
+    }
+
+    window.openModal = openModal;
+    window.closeModal = closeModal;
+
     async function confirmExecute() {
       if (!pendingRoutine) return;
       const btn = document.getElementById("sendBtn");
@@ -375,6 +399,7 @@
         btn.textContent = "Tandai HIJAU & Kirim";
       }
     }
+
     async function resetRed(name) {
       try {
         await postToSheet({
@@ -397,6 +422,7 @@
         toast("Gagal reset: " + err.message, true);
       }
     }
+
     render();
   </script>
 </body>
