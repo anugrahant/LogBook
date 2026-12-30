@@ -363,10 +363,9 @@
     window.SHEET_URL = SHEET_URL;
 
     async function postToSheet(payload) {
-      if (!SHEET_URL || SHEET_URL.includes("URL_WEB_APP_ANDA")) {
-        throw new Error("SHEET_URL belum diisi");
-      }
-      await fetch(SHEET_URL, {
+      const savedUrl = (localStorage.getItem("gas_url") || "").trim();
+      const targetUrl = savedUrl || SHEET_URL;
+      await fetch(targetUrl, {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
