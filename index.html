@@ -275,13 +275,65 @@
       }).length;
       const total = ROUTINES.length;
       const red = total - green;
-      const pct = Math.round((green / total) * 100);
+      const pct = total ? Math.round((green / total) * 100) : 0;
 
       document.getElementById("stTotal").textContent = total;
       document.getElementById("stGreen").textContent = green;
       document.getElementById("stRed").textContent = red;
       document.getElementById("stPct").textContent = pct + "%";
       document.getElementById("progressFill").style.width = pct + "%";
+    }
+
+    function render() {
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      const grid = document.getElementById("grid");
+      if (!grid) return;
+      grid.innerHTML = "";
+
+      ROUTINES.forEach((r) => {
+        const logs = getLogs(r.name);
+        const count = logs.length;
+        const last = count > 0 ? logs[count - 1] : null;
+        const status = last?.status || "MERAH";
+        const isDone = status === "HIJAU";
+
+        if (currentFilter !== "ALL" && status !== currentFilter) return;
+        if (q && !r.name.toLowerCase().includes(q) && !r.cat.toLowerCase().includes(q)) return;
+
+        const encoded = encodeURIComponent(r.name);
+        const historyText = count > 0
+          ? logs.map((x, i) => `#${i + 1} ${x.time}${x.caption ? " — " + x.caption : ""}`).join(" · ")
+          : "Belum dieksekusi";
+
+        const card = document.createElement("div");
+        card.className = `item ${isDone ? "done" : ""}`;
+        card.innerHTML = `
+          <div>
+            <div class="item-top">
+              <div class="item-title">${r.name}</div>
+              <span class="status-pill">${count > 0 ? `${status} (${count}x)` : "MERAH"}</span>
+            </div>
+            <div class="meta">
+              <span class="tag">${r.cat}</span>
+              <span class="tag" style="background:#f1f5f9;color:#475569;">Target ${r.time}</span>
+            </div>
+          </div>
+          <div class="item-foot">
+            <span class="last-time" title="${historyText}">${isDone ? `Terakhir: ${last.time}${count > 1 ? ` (${count}x)` : ""}` : "Belum dieksekusi"}</span>
+            <div class="btns">
+              ${
+                isDone
+                  ? `<button class="btn-done" onclick="openModal(decodeURIComponent('${encoded}'))">Eksekusi Lagi (+)</button>
+                     <button class="btn-undo" onclick="resetRed(decodeURIComponent('${encoded}'))">Reset Merah</button>`
+                  : `<button class="btn-do" onclick="openModal(decodeURIComponent('${encoded}'))">Eksekusi (Hijau)</button>`
+              }
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      updateStats();
     }
 
     async function confirmExecute() {
@@ -323,7 +375,6 @@
         btn.textContent = "Tandai HIJAU & Kirim";
       }
     }
-
     async function resetRed(name) {
       try {
         await postToSheet({
