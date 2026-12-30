@@ -21,7 +21,7 @@
       --shadow: 0 18px 40px -18px rgba(2, 6, 23, 0.35);
     }
 
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
@@ -46,7 +46,7 @@
     }
     .hero-top { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
     .hero h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
-    .hero p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
+    .hero p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; word-break: break-all; }
     .date-pill {
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.18);
@@ -145,7 +145,7 @@
       <div class="hero-top">
         <div>
           <h1>Daily Routine Cockpit</h1>
-          <p>https://script.google.com/macros/s/AKfycbz5jHZRStOEPnbnIUUjv-FvXLjuVoHGpxYZJVj7CSR20ZV2cxJKieuZPn0taqjVZc1w/exec</p>
+          <p>https://script.google.com/a/macros/ugm.ac.id/s/AKfycbz5jHZRStOEPnbnIUUjv-FvXLjuVoHGpxYZJVj7CSR20ZV2cxJKieuZPn0taqjVZc1w/exec</p>
         </div>
         <div class="date-pill" id="datePill">-</div>
       </div>
@@ -164,7 +164,7 @@
 
     <section class="toolbar">
       <div class="url-row">
-        <input id="gasUrl" type="text" placeholder="Tempel URL Web App Apps Script (https://script.google.com/macros/s/.../exec)" />
+        <input id="gasUrl" type="text" placeholder="Tempel URL Web App Apps Script (https://script.google.com/.../exec)" />
         <button class="btn-primary" onclick="saveUrl()">Simpan URL</button>
       </div>
       <div class="filter-row">
@@ -189,7 +189,7 @@
       <label>Lampiran Gambar Bukti (opsional)</label>
       <div class="dropzone" onclick="document.getElementById('imageFile').click()">
         <div style="font-size:13px;font-weight:600;color:#1e293b;">Klik untuk pilih gambar atau foto</div>
-        <div style="font-size:11.5px;color:#64748b;">Otomatis masuk ke Google Drive &amp; link ke Sheet</div>
+        <div style="font-size:11.5px;color:#64748b;">Otomatis dikompres ringan, masuk ke Google Drive &amp; link ke Sheet</div>
       </div>
       <input id="imageFile" type="file" accept="image/*" style="display:none" onchange="previewImg(this)" />
       <img id="imgPreview" class="preview" alt="Preview bukti" />
@@ -242,7 +242,7 @@
       el.textContent = msg;
       el.style.background = isErr ? "#9f1239" : "#0f172a";
       el.classList.add("show");
-      setTimeout(() => el.classList.remove("show"), 2800);
+      setTimeout(() => el.classList.remove("show"), 3200);
     }
 
     function saveUrl() {
@@ -336,11 +336,20 @@
       updateStats();
     }
 
+    function resetPreview() {
+      const img = document.getElementById("imgPreview");
+      if (img) {
+        img.src = "";
+        img.style.display = "none";
+      }
+    }
+
     function openModal(name) {
       pendingRoutine = name;
       document.getElementById("modalTitle").textContent = name;
       document.getElementById("caption").value = "";
       document.getElementById("imageFile").value = "";
+      resetPreview();
       const modal = document.getElementById("modalBg");
       if (modal) {
         modal.classList.add("open");
@@ -350,6 +359,7 @@
 
     function closeModal() {
       pendingRoutine = null;
+      resetPreview();
       const modal = document.getElementById("modalBg");
       if (modal) {
         modal.classList.remove("open");
@@ -359,7 +369,68 @@
     window.openModal = openModal;
     window.closeModal = closeModal;
 
-   const SHEET_URL = "https://script.google.com/a/macros/ugm.ac.id/s/AKfycbz5jHZRStOEPnbnIUUjv-FvXLjuVoHGpxYZJVj7CSR20ZV2cxJKieuZPn0taqjVZc1w/exec";
+    function previewImg(input) {
+      const file = input.files?.[0];
+      const img = document.getElementById("imgPreview");
+      if (!file || !img) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        img.src = e.target.result;
+        img.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+    }
+    window.previewImg = previewImg;
+
+    function fileToBase64(file, maxWidth = 1280, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Gagal membaca file gambar"));
+        reader.onload = () => {
+          const dataUrl = String(reader.result || "");
+          if (file.type === "image/gif" || file.type === "image/svg+xml") {
+            resolve({
+              base64: dataUrl,
+              mime: file.type || "image/jpeg",
+              name: file.name || "bukti"
+            });
+            return;
+          }
+
+          const img = new Image();
+          img.onerror = () => {
+            resolve({
+              base64: dataUrl,
+              mime: file.type || "image/jpeg",
+              name: file.name || "bukti"
+            });
+          };
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            const outMime = "image/jpeg";
+            const compressed = canvas.toDataURL(outMime, quality);
+            resolve({
+              base64: compressed,
+              mime: outMime,
+              name: (file.name || "bukti").replace(/\.[^.]+$/, "") + ".jpg"
+            });
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const SHEET_URL = "https://script.google.com/a/macros/ugm.ac.id/s/AKfycbz5jHZRStOEPnbnIUUjv-FvXLjuVoHGpxYZJVj7CSR20ZV2cxJKieuZPn0taqjVZc1w/exec";
     window.SHEET_URL = SHEET_URL;
 
     async function postToSheet(payload) {
@@ -386,28 +457,32 @@
         let img = { base64: "", mime: "", name: "" };
         if (file) img = await fileToBase64(file);
 
+        const nowDate = new Date();
+        const nowTime = nowDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+        const nextCount = getLogs(pendingRoutine).length + 1;
+
         await postToSheet({
           routine: pendingRoutine,
           status: "HIJAU",
+          count: nextCount,
+          time: nowTime,
           caption,
           imageBase64: img.base64,
           imageMime: img.mime,
           imageName: img.name
         });
 
-        const nowTime = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
         state[todayKey] = state[todayKey] || {};
         const currentLogs = getLogs(pendingRoutine);
         currentLogs.push({ status: "HIJAU", time: nowTime, caption });
         state[todayKey][pendingRoutine] = currentLogs;
         localStorage.setItem("rutinitas_v3_state", JSON.stringify(state));
 
-        const count = currentLogs.length;
-        toast(`HIJAU (${count}x): ${pendingRoutine}`);
+        toast(`HIJAU (${currentLogs.length}x): ${pendingRoutine}`);
         closeModal();
         render();
       } catch (err) {
-        toast("Gagal kirim: " + err.message, true);
+        toast("Gagal kirim: " + (err && err.message ? err.message : err), true);
       } finally {
         btn.disabled = false;
         btn.textContent = "Tandai HIJAU & Kirim";
@@ -416,15 +491,20 @@
 
     async function resetRed(name) {
       try {
+        const nowDate = new Date();
+        const nowTime = nowDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+        const nextCount = getLogs(name).length + 1;
+
         await postToSheet({
           routine: name,
           status: "MERAH",
+          count: nextCount,
+          time: nowTime,
           caption: "Reset manual ke MERAH",
           imageBase64: "",
           imageMime: "",
           imageName: ""
         });
-        const nowTime = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
         state[todayKey] = state[todayKey] || {};
         const currentLogs = getLogs(name);
         currentLogs.push({ status: "MERAH", time: nowTime, caption: "Reset manual ke MERAH" });
@@ -433,7 +513,7 @@
         toast(`Direset ke MERAH: ${name}`);
         render();
       } catch (err) {
-        toast("Gagal reset: " + err.message, true);
+        toast("Gagal reset: " + (err && err.message ? err.message : err), true);
       }
     }
 
