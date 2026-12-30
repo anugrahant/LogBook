@@ -73,12 +73,16 @@
       border: 1px solid #cbd5e1; font-size: 13px; outline: none;
     }
     .filter-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .chip {
       border: 1px solid #e2e8f0; background: #f8fafc; color: #334155;
       padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer;
     }
     .chip.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .chip-reset {
+      border: 1px solid #fecdd3; background: #fff1f2; color: #9f1239;
+      padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
     .search-input { padding: 8px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 13px; min-width: 210px; }
 
     .grid { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -172,6 +176,7 @@
           <button class="chip active" data-filter="ALL" onclick="setFilter('ALL', this)">Semua</button>
           <button class="chip" data-filter="MERAH" onclick="setFilter('MERAH', this)">Belum (Merah)</button>
           <button class="chip" data-filter="HIJAU" onclick="setFilter('HIJAU', this)">Selesai (Hijau)</button>
+          <button class="chip-reset" type="button" onclick="resetAllClicks()">Reset Semua (0x)</button>
         </div>
         <input id="searchBox" class="search-input" type="text" placeholder="Cari rutinitas..." oninput="render()" />
       </div>
@@ -389,22 +394,11 @@
         reader.onload = () => {
           const dataUrl = String(reader.result || "");
           if (file.type === "image/gif" || file.type === "image/svg+xml") {
-            resolve({
-              base64: dataUrl,
-              mime: file.type || "image/jpeg",
-              name: file.name || "bukti"
-            });
+            resolve({ base64: dataUrl, mime: file.type || "image/jpeg", name: file.name || "bukti" });
             return;
           }
-
           const img = new Image();
-          img.onerror = () => {
-            resolve({
-              base64: dataUrl,
-              mime: file.type || "image/jpeg",
-              name: file.name || "bukti"
-            });
-          };
+          img.onerror = () => resolve({ base64: dataUrl, mime: file.type || "image/jpeg", name: file.name || "bukti" });
           img.onload = () => {
             let { width, height } = img;
             if (width > maxWidth) {
@@ -417,9 +411,8 @@
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, width, height);
             const outMime = "image/jpeg";
-            const compressed = canvas.toDataURL(outMime, quality);
             resolve({
-              base64: compressed,
+              base64: canvas.toDataURL(outMime, quality),
               mime: outMime,
               name: (file.name || "bukti").replace(/\.[^.]+$/, "") + ".jpg"
             });
@@ -490,30 +483,53 @@
     }
 
     async function resetRed(name) {
-  try {
-    const nowTime = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+      try {
+        const nowTime = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+        await postToSheet({
+          routine: name,
+          status: "MERAH",
+          count: 0,
+          time: nowTime,
+          caption: "Reset manual ke MERAH",
+          imageBase64: "",
+          imageMime: "",
+          imageName: ""
+        });
+        state[todayKey] = state[todayKey] || {};
+        delete state[todayKey][name];
+        localStorage.setItem("rutinitas_v3_state", JSON.stringify(state));
+        toast(`Direset ke MERAH (0x): ${name}`);
+        render();
+      } catch (err) {
+        toast("Gagal reset: " + (err && err.message ? err.message : err), true);
+      }
+    }
 
-    await postToSheet({
-      routine: name,
-      status: "MERAH",
-      count: 0,
-      time: nowTime,
-      caption: "Reset manual ke MERAH",
-      imageBase64: "",
-      imageMime: "",
-      imageName: ""
-    });
+    async function resetAllClicks() {
+      if (!confirm("Reset semua rutinitas hari ini ke MERAH (0x)?")) return;
+      try {
+        const nowTime = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+        state[todayKey] = {};
+        localStorage.setItem("rutinitas_v3_state", JSON.stringify(state));
+        render();
+        toast("Semua rutinitas direset ke MERAH (0x).");
 
-    state[todayKey] = state[todayKey] || {};
-    delete state[todayKey][name];
-    localStorage.setItem("rutinitas_v3_state", JSON.stringify(state));
+        await postToSheet({
+          routine: "ALL_ROUTINES",
+          status: "MERAH",
+          count: 0,
+          time: nowTime,
+          caption: "Reset semua rutinitas hari ini",
+          imageBase64: "",
+          imageMime: "",
+          imageName: ""
+        });
+      } catch (err) {
+        toast("Gagal reset di Sheet: " + (err && err.message ? err.message : err), true);
+      }
+    }
+    window.resetAllClicks = resetAllClicks;
 
-    toast(`Direset ke MERAH (0x): ${name}`);
-    render();
-  } catch (err) {
-    toast("Gagal reset: " + (err && err.message ? err.message : err), true);
-  }
-}
     render();
   </script>
 </body>
