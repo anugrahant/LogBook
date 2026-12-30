@@ -359,11 +359,11 @@
     window.openModal = openModal;
     window.closeModal = closeModal;
 
-    const SHEET_URL = "URL_WEB_APP_ANDA";
+   const SHEET_URL = "https://script.google.com/a/macros/ugm.ac.id/s/AKfycbz5jHZRStOEPnbnIUUjv-FvXLjuVoHGpxYZJVj7CSR20ZV2cxJKieuZPn0taqjVZc1w/exec";
     window.SHEET_URL = SHEET_URL;
 
     async function postToSheet(payload) {
-      if (!SHEET_URL || SHEET_URL.includes("https://script.google.com/macros/s/AKfycbz5jHZRStOEPnbnIUUjv-FvXLjuVoHGpxYZJVj7CSR20ZV2cxJKieuZPn0taqjVZc1w/exec")) {
+      if (!SHEET_URL || SHEET_URL.includes("URL_WEB_APP_ANDA")) {
         throw new Error("SHEET_URL belum diisi");
       }
       await fetch(SHEET_URL, {
