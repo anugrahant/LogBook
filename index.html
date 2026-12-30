@@ -284,106 +284,6 @@
       document.getElementById("progressFill").style.width = pct + "%";
     }
 
-    function render() {
-      const q = document.getElementById("searchBox").value.trim().toLowerCase();
-      const grid = document.getElementById("grid");
-      grid.innerHTML = "";
-
-      ROUTINES.forEach((r) => {
-        const logs = getLogs(r.name);
-        const count = logs.length;
-        const last = count > 0 ? logs[count - 1] : null;
-        const status = last?.status || "MERAH";
-        const isDone = status === "HIJAU";
-
-        if (currentFilter !== "ALL" && status !== currentFilter) return;
-        if (q && !r.name.toLowerCase().includes(q) && !r.cat.toLowerCase().includes(q)) return;
-
-        const safeName = r.name.replace(/'/g, "\\'");
-        const historyText = count > 0
-          ? logs.map((x, i) => `#${i + 1} ${x.time}${x.caption ? " — " + x.caption : ""}`).join(" · ")
-          : "Belum dieksekusi";
-
-        const card = document.createElement("div");
-        card.className = `item ${isDone ? "done" : ""}`;
-        card.innerHTML = `
-          <div>
-            <div class="item-top">
-              <div class="item-title">${r.name}</div>
-              <span class="status-pill">${count > 0 ? status + " (" + count + "x)" : "MERAH"}</span>
-            </div>
-            <div class="meta">
-              <span class="tag">${r.cat}</span>
-              <span class="tag" style="background:#f1f5f9;color:#475569;">Target ${r.time}</span>
-            </div>
-          </div>
-          <div class="item-foot">
-            <span class="last-time" title="${historyText}">${isDone ? "Terakhir: " + last.time + (count > 1 ? ` (${count}x)` : "") : "Belum dieksekusi"}</span>
-            <div class="btns">
-              ${
-                isDone
-                  ? `<button class="btn-done" onclick="openModal('${safeName}')">Eksekusi Lagi (+)</button>
-                     <button class="btn-undo" onclick="resetRed('${safeName}')">Reset Merah</button>`
-                  : `<button class="btn-do" onclick="openModal('${safeName}')">Eksekusi (Hijau)</button>`
-              }
-            </div>
-          </div>
-        `;
-        grid.appendChild(card);
-      });
-
-      updateStats();
-    }
-    function openModal(name) {
-      pendingRoutine = name;
-      document.getElementById("modalTitle").textContent = name;
-      document.getElementById("caption").value = "";
-      document.getElementById("imageFile").value = "";
-      const prev = document.getElementById("imgPreview");
-      prev.style.display = "none";
-      prev.src = "";
-      document.getElementById("modalBg").style.display = "flex";
-    }
-
-    function closeModal() {
-      pendingRoutine = null;
-      document.getElementById("modalBg").style.display = "none";
-    }
-
-    function previewImg(input) {
-      const file = input.files?.[0];
-      const prev = document.getElementById("imgPreview");
-      if (!file) { prev.style.display = "none"; return; }
-      prev.src = URL.createObjectURL(file);
-      prev.style.display = "block";
-    }
-
-    function fileToBase64(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const res = String(reader.result);
-          resolve({ base64: res.split(",")[1] || "", mime: file.type || "image/jpeg", name: file.name });
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function postToSheet(payload) {
-      const url = (localStorage.getItem("gas_url") || document.getElementById("gasUrl").value).trim();
-      if (!url) {
-        toast("URL Apps Script belum diisi (status lokal tetap diupdate).", true);
-        return;
-      }
-      await fetch(url, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-    }
-
     async function confirmExecute() {
       if (!pendingRoutine) return;
       const btn = document.getElementById("sendBtn");
@@ -407,10 +307,13 @@
 
         const nowTime = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
         state[todayKey] = state[todayKey] || {};
-        state[todayKey][pendingRoutine] = { status: "HIJAU", time: nowTime };
+        const currentLogs = getLogs(pendingRoutine);
+        currentLogs.push({ status: "HIJAU", time: nowTime, caption });
+        state[todayKey][pendingRoutine] = currentLogs;
         localStorage.setItem("rutinitas_v3_state", JSON.stringify(state));
 
-        toast(`HIJAU: ${pendingRoutine}`);
+        const count = currentLogs.length;
+        toast(`HIJAU (${count}x): ${pendingRoutine}`);
         closeModal();
         render();
       } catch (err) {
@@ -431,8 +334,11 @@
           imageMime: "",
           imageName: ""
         });
+        const nowTime = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
         state[todayKey] = state[todayKey] || {};
-        state[todayKey][name] = { status: "MERAH", time: "-" };
+        const currentLogs = getLogs(name);
+        currentLogs.push({ status: "MERAH", time: nowTime, caption: "Reset manual ke MERAH" });
+        state[todayKey][name] = currentLogs;
         localStorage.setItem("rutinitas_v3_state", JSON.stringify(state));
         toast(`Direset ke MERAH: ${name}`);
         render();
@@ -440,7 +346,6 @@
         toast("Gagal reset: " + err.message, true);
       }
     }
-
     render();
   </script>
 </body>
