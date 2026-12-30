@@ -490,33 +490,30 @@
     }
 
     async function resetRed(name) {
-      try {
-        const nowDate = new Date();
-        const nowTime = nowDate.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-        const nextCount = getLogs(name).length + 1;
+  try {
+    const nowTime = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
 
-        await postToSheet({
-          routine: name,
-          status: "MERAH",
-          count: nextCount,
-          time: nowTime,
-          caption: "Reset manual ke MERAH",
-          imageBase64: "",
-          imageMime: "",
-          imageName: ""
-        });
-        state[todayKey] = state[todayKey] || {};
-        const currentLogs = getLogs(name);
-        currentLogs.push({ status: "MERAH", time: nowTime, caption: "Reset manual ke MERAH" });
-        state[todayKey][name] = currentLogs;
-        localStorage.setItem("rutinitas_v3_state", JSON.stringify(state));
-        toast(`Direset ke MERAH: ${name}`);
-        render();
-      } catch (err) {
-        toast("Gagal reset: " + (err && err.message ? err.message : err), true);
-      }
-    }
+    await postToSheet({
+      routine: name,
+      status: "MERAH",
+      count: 0,
+      time: nowTime,
+      caption: "Reset manual ke MERAH",
+      imageBase64: "",
+      imageMime: "",
+      imageName: ""
+    });
 
+    state[todayKey] = state[todayKey] || {};
+    delete state[todayKey][name];
+    localStorage.setItem("rutinitas_v3_state", JSON.stringify(state));
+
+    toast(`Direset ke MERAH (0x): ${name}`);
+    render();
+  } catch (err) {
+    toast("Gagal reset: " + (err && err.message ? err.message : err), true);
+  }
+}
     render();
   </script>
 </body>
