@@ -223,7 +223,12 @@
       { name: "Presensi pulang", cat: "Presensi", time: "16:00" }
     ];
 
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const todayKey = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0")
+    ].join("-");
     const state = JSON.parse(localStorage.getItem("rutinitas_v3_state") || "{}");
     let currentFilter = "ALL";
     let pendingRoutine = null;
