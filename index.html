@@ -258,9 +258,21 @@
       render();
     }
 
-    function updateStats() {
+    function getLogs(name) {
       const day = state[todayKey] || {};
-      const green = ROUTINES.filter((r) => (day[r.name]?.status || "MERAH") === "HIJAU").length;
+      const raw = day[name];
+      if (Array.isArray(raw)) return raw;
+      if (raw && raw.status === "HIJAU") {
+        return [{ status: "HIJAU", time: raw.time || "-", caption: raw.caption || "" }];
+      }
+      return [];
+    }
+
+    function updateStats() {
+      const green = ROUTINES.filter((r) => {
+        const logs = getLogs(r.name);
+        return logs.length > 0 && logs[logs.length - 1].status === "HIJAU";
+      }).length;
       const total = ROUTINES.length;
       const red = total - green;
       const pct = Math.round((green / total) * 100);
@@ -274,24 +286,31 @@
 
     function render() {
       const q = document.getElementById("searchBox").value.trim().toLowerCase();
-      const day = state[todayKey] || {};
       const grid = document.getElementById("grid");
       grid.innerHTML = "";
 
       ROUTINES.forEach((r) => {
-        const rec = day[r.name] || { status: "MERAH", time: "-" };
-        if (currentFilter !== "ALL" && rec.status !== currentFilter) return;
+        const logs = getLogs(r.name);
+        const count = logs.length;
+        const last = count > 0 ? logs[count - 1] : null;
+        const status = last?.status || "MERAH";
+        const isDone = status === "HIJAU";
+
+        if (currentFilter !== "ALL" && status !== currentFilter) return;
         if (q && !r.name.toLowerCase().includes(q) && !r.cat.toLowerCase().includes(q)) return;
 
-        const isDone = rec.status === "HIJAU";
         const safeName = r.name.replace(/'/g, "\\'");
+        const historyText = count > 0
+          ? logs.map((x, i) => `#${i + 1} ${x.time}${x.caption ? " — " + x.caption : ""}`).join(" · ")
+          : "Belum dieksekusi";
+
         const card = document.createElement("div");
         card.className = `item ${isDone ? "done" : ""}`;
         card.innerHTML = `
           <div>
             <div class="item-top">
               <div class="item-title">${r.name}</div>
-              <span class="status-pill">${rec.status}</span>
+              <span class="status-pill">${count > 0 ? status + " (" + count + "x)" : "MERAH"}</span>
             </div>
             <div class="meta">
               <span class="tag">${r.cat}</span>
@@ -299,11 +318,11 @@
             </div>
           </div>
           <div class="item-foot">
-            <span class="last-time">${isDone ? "Dieksekusi: " + rec.time : "Belum dieksekusi"}</span>
+            <span class="last-time" title="${historyText}">${isDone ? "Terakhir: " + last.time + (count > 1 ? ` (${count}x)` : "") : "Belum dieksekusi"}</span>
             <div class="btns">
               ${
                 isDone
-                  ? `<button class="btn-done" onclick="openModal('${safeName}')">Update Bukti</button>
+                  ? `<button class="btn-done" onclick="openModal('${safeName}')">Eksekusi Lagi (+)</button>
                      <button class="btn-undo" onclick="resetRed('${safeName}')">Reset Merah</button>`
                   : `<button class="btn-do" onclick="openModal('${safeName}')">Eksekusi (Hijau)</button>`
               }
@@ -315,7 +334,6 @@
 
       updateStats();
     }
-
     function openModal(name) {
       pendingRoutine = name;
       document.getElementById("modalTitle").textContent = name;
